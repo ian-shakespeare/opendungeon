@@ -6,7 +6,11 @@ import {
   UNSIGNED_BYTE_SIZE,
   UNSIGNED_INT_BYTE_SIZE,
   UNSIGNED_SHORT_BYTE_SIZE,
-} from "./consts.js";
+} from "./consts";
+
+export interface Serialize {
+  serialize(): Uint8Array;
+}
 
 export function sizeof(gl: WebGLRenderingContext, type: number): number {
   switch (type) {
