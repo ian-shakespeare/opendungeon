@@ -105,4 +105,16 @@ export class DenseSlotMap<T extends Serialize> {
 
     return ok(result.value);
   }
+
+  set(slot: number, value: T): Result<void, string> {
+    const index = this.slots[slot];
+    if (index === null || index === undefined) {
+      return error("Invalid slot.");
+    }
+
+    const offset = index * this.elementByteSize;
+    this.buffer.set(value.serialize(), offset);
+
+    return ok(undefined);
+  }
 }

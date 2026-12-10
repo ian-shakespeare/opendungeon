@@ -1,7 +1,7 @@
 import { DenseSlotMap } from "./denseslotmap";
 import type { Serialize } from "./utils";
 import { ok, unwrap, type Result } from "@opendungeon/result";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 
 class Basic implements Serialize {
   constructor(public value: number) {}
@@ -122,6 +122,44 @@ describe.concurrent("DenseSlotMap", () => {
   test("get nonexistent slot", () => {
     const map = new DenseSlotMap(Basic.byteSize, 1, deserializeBasic);
     const result = map.get(0);
+    expect(result.ok).toBe(false);
+  });
+
+  test("set new slot", () => {
+    const map = new DenseSlotMap(Basic.byteSize, 1, deserializeBasic);
+    const slot = unwrap(map.insert(new Basic(1)));
+    const basic = unwrap(map.get(slot));
+    expect(basic.value).toBe(1);
+
+    map.set(slot, new Basic(2));
+    const updated = unwrap(map.get(slot));
+    expect(updated.value).toBe(2);
+  });
+
+  test("set reused slot", () => {
+    const map = new DenseSlotMap(Basic.byteSize, 3, deserializeBasic);
+    const firstSlot = unwrap(map.insert(new Basic(1)));
+    map.insert(new Basic(2));
+    map.insert(new Basic(3));
+
+    expect(map.count).toBe(3);
+    expect(map.bytes).toEqual(new Uint8Array([1, 2, 3]));
+    expect(map.delete(firstSlot).ok).toBe(true);
+    expect(map.count).toBe(2);
+    expect(map.bytes).toEqual(new Uint8Array([3, 2]));
+
+    const reusedSlot = unwrap(map.insert(new Basic(4)));
+    const basic = unwrap(map.get(reusedSlot));
+    expect(basic.value).toBe(4);
+
+    map.set(reusedSlot, new Basic(5));
+    const updated = unwrap(map.get(reusedSlot));
+    expect(updated.value).toBe(5);
+  });
+
+  test("set nonexistent slot", () => {
+    const map = new DenseSlotMap(Basic.byteSize, 1, deserializeBasic);
+    const result = map.set(0, new Basic(1));
     expect(result.ok).toBe(false);
   });
 });

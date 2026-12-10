@@ -1,14 +1,27 @@
-import type { Color } from "./color";
 import * as GLM from "gl-matrix";
 
-enum LightSourceType {
+export enum LightSourceType {
   Directional,
+  Point,
 }
 
 export type DirectionalLightSource = {
   type: LightSourceType.Directional;
   direction: GLM.vec3;
-  color: Color;
+  ambient: GLM.vec3;
+  diffuse: GLM.vec3;
+  specular: GLM.vec3;
 };
 
-export type LightSource = DirectionalLightSource;
+export type PointLightSource = {
+  type: LightSourceType.Point;
+  position: GLM.vec3;
+  constant: number;
+  linear: number;
+  quadratic: number;
+  ambient: GLM.vec3;
+  diffuse: GLM.vec3;
+  specular: GLM.vec3;
+};
+
+export type LightSource = DirectionalLightSource | PointLightSource;
