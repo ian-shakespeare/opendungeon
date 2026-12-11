@@ -1,3 +1,4 @@
+import type { TextureV3 } from "../texture";
 import type { Serialize } from "../utils";
 import type { InstanceLayout, VertexLayout } from "./shader";
 import type { Result } from "@opendungeon/result";
@@ -13,5 +14,5 @@ export interface Mesh<Instance extends Serialize = Serialize> {
   indices: Uint16Array<ArrayBuffer>;
   vertexLayout: VertexLayout;
   instanceLayout: InstanceLayout;
-  uniforms: string[];
+  textures: TextureV3[];
 }

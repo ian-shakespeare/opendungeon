@@ -1,4 +1,5 @@
 import type { Camera } from "./camera";
+import type { Color } from "./color";
 import { DenseSlotMap } from "./denseslotmap";
 import type { LightSource } from "./lightsource";
 import type { Mesh } from "./mesh";
@@ -20,14 +21,21 @@ type MeshInstanceGroup<M extends Mesh = Mesh> = {
 
 type MeshConstructor<M extends Mesh = Mesh> = new () => M;
 
+type MeshResult<M extends Mesh = Mesh> = Result<M, string>;
+
+type MeshAsyncResult<M extends Mesh = Mesh> = Promise<Result<M, string>>;
+
 export class Scene {
-  private meshGroups: Map<MeshConstructor, MeshInstanceGroup>;
+  private meshGroups: MeshInstanceGroup[];
 
   camera: Camera | undefined;
   lightSources: LightSource[];
 
-  constructor(private gl: WebGL2RenderingContext) {
-    this.meshGroups = new Map();
+  constructor(
+    private gl: WebGL2RenderingContext,
+    public backgroundColor: Color,
+  ) {
+    this.meshGroups = [];
     this.lightSources = [];
   }
 
@@ -38,7 +46,7 @@ export class Scene {
     for (const { shader } of this.meshGroups.values()) {
       shader.destroy(this.gl);
     }
-    this.meshGroups.clear();
+    this.meshGroups = [];
   }
 
   draw() {
@@ -47,7 +55,13 @@ export class Scene {
       return;
     }
 
-    // do canvas clearing and what not
+    this.gl.clearColor(
+      this.backgroundColor.red,
+      this.backgroundColor.green,
+      this.backgroundColor.blue,
+      this.backgroundColor.alpha,
+    );
+    this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.DEPTH_BUFFER_BIT);
 
     for (const group of this.meshGroups.values()) {
       if (group.instances.count < 1) {
@@ -57,8 +71,7 @@ export class Scene {
       group.shader.use(this.gl);
 
       // set camera
-      group.shader.setUniform4fv(this.gl, "u_view", this.camera.view as Float32List);
-      group.shader.setUniform4fv(this.gl, "u_projection", this.camera.projection as Float32List);
+      group.shader.setCamera(this.gl, this.camera);
 
       // TODO: set light sources
 
@@ -70,37 +83,45 @@ export class Scene {
     }
   }
 
-  registerMesh(mc: MeshConstructor): Result<void, string> {
-    if (this.meshGroups.has(mc)) {
-      console.warn("Registering an already registered mesh (which is a no-op).");
-      return ok(undefined);
-    }
-
-    if (this.meshGroups.size >= MAX_MESH_COUNT) {
+  async registerMesh(
+    mesh: MeshConstructor | MeshResult | MeshAsyncResult,
+  ): Promise<Result<MeshId, string>> {
+    if (this.meshGroups.length >= MAX_MESH_COUNT) {
       return error("Max mesh count exceeded.");
     }
 
-    const mesh = new mc();
-    const result = ShaderV2.create(this.gl, mesh);
-    if (!result.ok) {
-      return result;
+    const meshResult = isConstructor(mesh)
+      ? ok(new mesh())
+      : await Promise.resolve(mesh).then((mesh) => mesh);
+    if (!meshResult.ok) {
+      return meshResult;
     }
 
-    this.meshGroups.set(mc, {
+    const shaderResult = ShaderV2.create(this.gl, meshResult.value);
+    if (!shaderResult.ok) {
+      return shaderResult;
+    }
+
+    const meshId = this.meshGroups.length;
+    this.meshGroups.push({
       hasChanged: true,
-      instances: new DenseSlotMap(mesh.instanceSize, MAX_INSTANCE_COUNT, mesh.deserializeInstance),
-      shader: result.value,
-      mesh,
+      instances: new DenseSlotMap(
+        meshResult.value.instanceSize,
+        MAX_INSTANCE_COUNT,
+        meshResult.value.deserializeInstance,
+      ),
+      mesh: meshResult.value,
+      shader: shaderResult.value,
     });
 
-    return ok(undefined);
+    return ok(meshId);
   }
 
   createMeshInstance<M extends Mesh>(
-    mc: MeshConstructor,
+    meshId: MeshId,
     instance: NonNullable<M["instance"]>,
   ): Result<InstanceId, string> {
-    const group = this.meshGroups.get(mc);
+    const group = this.meshGroups.at(meshId);
     if (group === undefined) {
       return error("Cannot create instance of an unregistered mesh.");
     }
@@ -114,10 +135,10 @@ export class Scene {
   }
 
   getMeshInstance<M extends Mesh>(
-    mc: MeshConstructor,
+    meshId: MeshId,
     instanceId: InstanceId,
   ): Result<NonNullable<M["instance"]>, string> {
-    const group = this.meshGroups.get(mc);
+    const group = this.meshGroups.at(meshId);
     if (group === undefined) {
       return error("Unknown mesh ID.");
     }
@@ -126,11 +147,11 @@ export class Scene {
   }
 
   setMeshInstance<M extends Mesh>(
-    mc: MeshConstructor,
+    meshId: MeshId,
     instanceId: InstanceId,
     value: NonNullable<M["instance"]>,
   ): Result<void, string> {
-    const group = this.meshGroups.get(mc);
+    const group = this.meshGroups.at(meshId);
     if (group === undefined) {
       return error("Unknown mesh ID.");
     }
@@ -141,5 +162,18 @@ export class Scene {
     }
 
     return result;
+  }
+}
+
+function isConstructor(value: any): value is new () => any {
+  if (typeof value !== "function") {
+    return false;
+  }
+
+  try {
+    Reflect.construct(function () {}, [], value);
+    return true;
+  } catch {
+    return false;
   }
 }

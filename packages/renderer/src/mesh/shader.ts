@@ -1,6 +1,10 @@
 import type { Mesh } from ".";
+import type { Camera } from "../camera";
 import { sizeof } from "../utils";
 import { error, type Result } from "@opendungeon/result";
+
+const UNIFORMS = ["u_view", "u_projection", "u_textures"] as const;
+type UniformLookup = { [U in (typeof UNIFORMS)[number]]: WebGLUniformLocation };
 
 export type VertexAttribute = {
   name: string;
@@ -37,7 +41,7 @@ export class ShaderV2 {
     private elementBuffer: WebGLBuffer,
     private instanceBuffer: WebGLBuffer,
     private elementCount: number,
-    private uniformLocations: Record<string, WebGLUniformLocation>,
+    private uniforms: UniformLookup,
   ) {}
 
   static create(gl: WebGL2RenderingContext, mesh: Mesh): Result<ShaderV2, string> {
@@ -124,15 +128,53 @@ export class ShaderV2 {
     }
 
     // load uniforms
-    const uniformLocations: Record<string, WebGLUniformLocation> = {};
-    for (let i = 0; i < mesh.uniforms.length; i++) {
-      const uniform = mesh.uniforms[i]!;
+    const uniforms: Record<string, WebGLUniformLocation> = {};
+    for (const uniform of UNIFORMS) {
       const location = gl.getUniformLocation(program, uniform);
       if (location === null) {
         return error(`Failed to get uniform location for "${uniform}".`);
       }
+      uniforms[uniform] = location;
+    }
 
-      uniformLocations[uniform] = location;
+    // gen textures
+    if (mesh.textures.length >= 1) {
+      const firstTexture = mesh.textures[0]!;
+      const { width, height } = firstTexture;
+
+      const textureArray = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, textureArray);
+
+      const levels = Math.floor(Math.log2(Math.max(width, height))) + 1;
+      gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, gl.RGBA8, width, height, mesh.textures.length);
+
+      for (let i = 0; i < mesh.textures.length; i++) {
+        const texture = mesh.textures[i]!;
+        if (texture.width !== width || texture.height !== height) {
+          return error("Cannot generate textures with differing dimensions.");
+        }
+
+        gl.texSubImage3D(
+          gl.TEXTURE_2D_ARRAY,
+          0,
+          0,
+          0,
+          i,
+          width,
+          height,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          texture.data as Uint8Array,
+        );
+      }
+      gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+
+      // repeat and nearest neighbor filtering
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     }
 
     return ok(
@@ -143,7 +185,7 @@ export class ShaderV2 {
         elementBuffer,
         instanceBuffer,
         elementCount,
-        uniformLocations,
+        uniforms as UniformLookup,
       ),
     );
   }
@@ -170,57 +212,9 @@ export class ShaderV2 {
     gl.deleteProgram(this.program);
   }
 
-  setUniform4fv(gl: WebGL2RenderingContext, name: string, value: Float32List) {
-    const location = this.uniformLocations[name];
-    if (location === undefined) {
-      throw new Error(`failed to get location for uniform '${name}'`);
-    }
-
-    gl.uniform4fv(location, value);
-  }
-
-  setUniformMatrix4fv(gl: WebGL2RenderingContext, name: string, value: Float32List) {
-    const location = this.uniformLocations[name];
-    if (!location) {
-      throw new Error(`failed to get location for uniform '${name}'`);
-    }
-
-    gl.uniformMatrix4fv(location, false, value);
-  }
-
-  setUniform1i(gl: WebGL2RenderingContext, name: string, value: number) {
-    const location = this.uniformLocations[name];
-    if (!location) {
-      throw new Error(`failed to get location for uniform '${name}'`);
-    }
-
-    gl.uniform1i(location, value);
-  }
-
-  setUniform1f(gl: WebGL2RenderingContext, name: string, value: number) {
-    const location = this.uniformLocations[name];
-    if (!location) {
-      throw new Error(`failed to get location for uniform '${name}'`);
-    }
-
-    gl.uniform1f(location, value);
-  }
-
-  setUniformBool(gl: WebGL2RenderingContext, name: string, value: boolean) {
-    this.setUniform1i(gl, name, value ? 1 : 0);
-  }
-
-  setUniform3f(gl: WebGL2RenderingContext, name: string, value: Float32List) {
-    const location = this.uniformLocations[name];
-    if (!location) {
-      throw new Error(`failed to get location for uniform '${name}'`);
-    }
-
-    if (value.length !== 3) {
-      throw new Error("uniform requires exactly 3 floats");
-    }
-
-    gl.uniform3f(location, value[0]!, value[1]!, value[2]!);
+  setCamera(gl: WebGL2RenderingContext, camera: Camera) {
+    gl.uniformMatrix4fv(this.uniforms["u_view"], false, camera.view as Float32List);
+    gl.uniformMatrix4fv(this.uniforms["u_projection"], false, camera.projection as Float32List);
   }
 }
 
