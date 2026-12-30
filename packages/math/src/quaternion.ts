@@ -1,5 +1,7 @@
 import { Vector } from "./vector";
 
+const EPSILON = 0.000001;
+
 export class Quaternion {
   private nums: Float32Array<ArrayBuffer>;
 
@@ -76,5 +78,62 @@ export class Quaternion {
 
   set w(w: number) {
     this.nums[3] = w;
+  }
+
+  /**
+   * Copy `other` into `this`.
+   */
+  copy(other: Quaternion) {
+    this.nums.set(other.nums);
+  }
+
+  /**
+   * Generate a quaternion from a spherical linear interpolation.
+   *
+   * Adapted from glMatrix, Copyright (c) 2015-2025, Brandon Jones, Colin MacKenzie IV
+   * @license MIT
+   */
+  slerp(other: Quaternion, t: number): Quaternion {
+    const ax = this.x,
+      ay = this.y,
+      az = this.z,
+      aw = this.w;
+
+    let bx = other.x,
+      by = other.y,
+      bz = other.z,
+      bw = other.w;
+
+    let omega, cosom, sinom, scale0, scale1;
+
+    // calc cosine
+    cosom = ax * bx + ay * by + az * bz + aw * bw;
+    // adjust signs (if necessary)
+    if (cosom < 0.0) {
+      cosom = -cosom;
+      bx = -bx;
+      by = -by;
+      bz = -bz;
+      bw = -bw;
+    }
+    // calculate coefficients
+    if (1.0 - cosom > EPSILON) {
+      // standard case (slerp)
+      omega = Math.acos(cosom);
+      sinom = Math.sin(omega);
+      scale0 = Math.sin((1.0 - t) * omega) / sinom;
+      scale1 = Math.sin(t * omega) / sinom;
+    } else {
+      // "from" and "to" quaternions are very close
+      //  ... so we can do a linear interpolation
+      scale0 = 1.0 - t;
+      scale1 = t;
+    }
+
+    const x = scale0 * ax + scale1 * bx;
+    const y = scale0 * ay + scale1 * by;
+    const z = scale0 * az + scale1 * bz;
+    const w = scale0 * aw + scale1 * bw;
+    return Quaternion.fromValues(x, y, z, w);
   }
 }

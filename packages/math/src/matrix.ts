@@ -189,6 +189,38 @@ export class Matrix {
       }
     }
   }
+
+  identity() {
+    // prettier-ignore
+    this.nums.set([
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ]);
+  }
+
+  translate(translation: Vector) {
+    const multiplier = Matrix.fromTranslation(translation);
+    this.multiplyInPlace(multiplier);
+  }
+
+  rotate(rotation: Quaternion) {
+    const multiplier = Matrix.fromRotation(rotation.xyz, rotation.w);
+    this.multiplyInPlace(multiplier);
+  }
+
+  scale(scale: Vector) {
+    const multiplier = Matrix.fromScale(scale);
+    this.multiplyInPlace(multiplier);
+  }
+
+  /**
+   * Copy `other` into `this`.
+   */
+  copy(other: Matrix) {
+    this.nums.set(other.nums);
+  }
 }
 
 function getCellIndex(column: number, row: number): number {

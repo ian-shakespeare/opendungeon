@@ -1,10 +1,12 @@
 import { Matrix } from "./matrix";
+import { Quaternion } from "./quaternion";
 import { Vector } from "./vector";
 import { describe, expect, test } from "bun:test";
+import * as GLM from "gl-matrix";
 
 const THETA = 0.5 * Math.PI;
 
-describe.concurrent("Point", () => {
+describe.concurrent("Matrix", () => {
   test("fromBuffer throws on invalid buffer size", () => {
     const buffer = new Uint8Array(0);
     expect(() => Matrix.fromBuffer(buffer.buffer)).toThrow(TypeError);
@@ -437,5 +439,164 @@ describe.concurrent("Point", () => {
 
     a.multiplyInPlace(b);
     expect(a.values).not.toEqual(notExpected);
+  });
+
+  test("identity overwrites existing matrix", () => {
+    // prettier-ignore
+    const a = Matrix.fromValues(
+      1, 2, 3, 4,
+      5, 6, 7, 8,
+      9, 10, 11, 12,
+      13, 14, 15, 16,
+    );
+    a.identity();
+
+    // prettier-ignore
+    const expected = new Float32Array([
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ]);
+
+    expect(a.values).toEqual(expected);
+  });
+
+  test("translate identity", () => {
+    // prettier-ignore
+    const i = Matrix.identity();
+    i.translate(Vector.fromValues(1, 2, 3));
+
+    // prettier-ignore
+    const expected = new Float32Array([
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      1, 2, 3, 1,
+    ]);
+
+    expect(i.values).toEqual(expected);
+  });
+
+  test("translate known result", () => {
+    // prettier-ignore
+    const a = Matrix.fromValues(
+      1, 2, 3, 4,
+      5, 6, 7, 8,
+      9, 10, 11, 12,
+      13, 14, 15, 16,
+    );
+    a.translate(Vector.fromValues(1, 2, 3));
+
+    // prettier-ignore
+    const expected = new Float32Array([
+      1, 2, 3, 4,
+      5, 6, 7, 8,
+      9, 10, 11, 12,
+      51, 58, 65, 72
+    ]);
+
+    expect(a.values).toEqual(expected);
+  });
+
+  test("rotate identity", () => {
+    const i = Matrix.identity();
+    i.rotate(Quaternion.fromValues(1, 0, 0, THETA));
+
+    const c = Math.cos(THETA);
+    const s = Math.sin(THETA);
+    // prettier-ignore
+    const expected = new Float32Array([
+      1, 0, 0, 0,
+      0, c, s, 0,
+      0, -s, c, 0,
+      0, 0, 0, 1,
+    ]);
+    expect(Array.from(i.values)).toEqual(Array.from(expected, (n) => expect.closeTo(n, 6)));
+  });
+
+  test("rotate known result", () => {
+    // prettier-ignore
+    const a = Matrix.fromValues(
+      1, 2, 3, 4,
+      5, 6, 7, 8,
+      9, 10, 11, 12,
+      13, 14, 15, 16,
+    );
+    a.rotate(Quaternion.fromValues(1, 2, 3, 4));
+
+    // prettier-ignore
+    const expected = new Float32Array([
+      4.4416093826293945, 4.294406414031982, 4.147202968597412, 4,
+      4.495120525360107, 5.6634135246276855, 6.831707000732422, 8,
+      8.189383506774902, 9.459589004516602, 10.7297945022583, 12,
+      13, 14, 15, 16,
+    ]);
+
+    expect(Array.from(a.values)).toEqual(Array.from(expected, (n) => expect.closeTo(n, 6)));
+  });
+
+  test("scale identity", () => {
+    const i = Matrix.identity();
+    i.scale(Vector.fromValues(1, 2, 3));
+
+    // prettier-ignore
+    const expected = new Float32Array([
+      1, 0, 0, 0,
+      0, 2, 0, 0,
+      0, 0, 3, 0,
+      0, 0, 0, 1,
+    ]);
+
+    expect(i.values).toEqual(expected);
+  });
+
+  test("scale known result", () => {
+    // prettier-ignore
+    const a = Matrix.fromValues(
+      1, 2, 3, 4,
+      5, 6, 7, 8,
+      9, 10, 11, 12,
+      13, 14, 15, 16,
+    );
+    a.scale(Vector.fromValues(1, 2, 3));
+
+    // prettier-ignore
+    const expected = new Float32Array([
+      1, 2, 3, 4,
+      10, 12, 14, 16,
+      27, 30, 33, 36,
+      13, 14, 15, 16,
+    ]);
+    expect(a.values).toEqual(expected);
+  });
+
+  test("copy overwrites this", () => {
+    // prettier-ignore
+    const a = Matrix.fromValues(
+      1, 2, 3, 4,
+      5, 6, 7, 8,
+      9, 10, 11, 12,
+      13, 14, 15, 16,
+    );
+
+    // prettier-ignore
+    const b = Matrix.fromValues(
+      17, 18, 19, 20,
+      21, 22, 23, 24,
+      25, 26, 27, 28,
+      29, 30, 31, 32,
+    );
+
+    a.copy(b);
+    // prettier-ignore
+    const expected = new Float32Array([
+      17, 18, 19, 20,
+      21, 22, 23, 24,
+      25, 26, 27, 28,
+      29, 30, 31, 32,
+    ]);
+
+    expect(a.values).toEqual(expected);
   });
 });

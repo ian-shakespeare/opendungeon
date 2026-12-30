@@ -83,4 +83,18 @@ export class Vector {
     vector.normalize();
     return vector;
   }
+
+  /**
+   * Copy `other` into `this`.
+   */
+  copy(other: Vector) {
+    this.nums.set(other.nums);
+  }
+
+  lerp(other: Vector, t: number): Vector {
+    const x = this.x + t * (other.x - this.x);
+    const y = this.y + t * (other.y - this.y);
+    const z = this.z + t * (other.z - this.z);
+    return Vector.fromValues(x, y, z);
+  }
 }

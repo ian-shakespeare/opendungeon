@@ -53,4 +53,40 @@ describe.concurrent("Vector", () => {
     expect(vector.y).toBe(5);
     expect(vector.z).toBe(0);
   });
+
+  test("copy overwrites this", () => {
+    const a = Vector.fromValues(1, 2, 3);
+    const b = Vector.fromValues(4, 5, 6);
+    a.copy(b);
+    expect(a.x).toBe(4);
+    expect(a.y).toBe(5);
+    expect(a.z).toBe(6);
+  });
+
+  test("lerp t = 0", () => {
+    const a = Vector.fromValues(0, 0, 0);
+    const b = Vector.fromValues(1, 1, 1);
+    const c = a.lerp(b, 0);
+    expect(c.x).toBe(0);
+    expect(c.y).toBe(0);
+    expect(c.z).toBe(0);
+  });
+
+  test("lerp t = 0.5", () => {
+    const a = Vector.fromValues(0, 0, 0);
+    const b = Vector.fromValues(1, 1, 1);
+    const c = a.lerp(b, 0.5);
+    expect(c.x).toBe(0.5);
+    expect(c.y).toBe(0.5);
+    expect(c.z).toBe(0.5);
+  });
+
+  test("lerp t = 1", () => {
+    const a = Vector.fromValues(0, 0, 0);
+    const b = Vector.fromValues(1, 1, 1);
+    const c = a.lerp(b, 1);
+    expect(c.x).toBe(1);
+    expect(c.y).toBe(1);
+    expect(c.z).toBe(1);
+  });
 });
