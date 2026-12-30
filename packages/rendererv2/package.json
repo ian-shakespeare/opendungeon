@@ -1,0 +1,16 @@
+{
+  "name": "@opendungeon/rendererv2",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "dependencies": {
+    "@opendungeon/math": "workspace:math",
+    "@opendungeon/types": "workspace:types"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  }
+}
