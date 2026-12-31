@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "test:unit": "vitest",
     "test": "bun run test:unit -- --run",
+    "test:debug": "bun test --inspect-brk=localhost:6499/test --timeout=0",
     "clean": "rm -rf static/assets && rm -rf src/lib/assets/manifests"
   },
   "devDependencies": {

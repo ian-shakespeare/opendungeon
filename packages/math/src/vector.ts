@@ -72,7 +72,7 @@ export class Vector {
 
   normalize() {
     const length = this.x * this.x + this.y * this.y + this.z * this.z;
-    const ceilLength = length < 0 ? length : 1 / Math.sqrt(length);
+    const ceilLength = length <= 0 ? length : 1 / Math.sqrt(length);
     this.x *= ceilLength;
     this.y *= ceilLength;
     this.z *= ceilLength;

@@ -16,7 +16,7 @@ type RigAnimation = {
 };
 
 export class Rig {
-  readonly restPalette: Float32Array<ArrayBuffer>;
+  private restPalette: Float32Array<ArrayBuffer>;
 
   constructor(
     readonly nodeHierarchy: number[],
@@ -35,59 +35,8 @@ export class Rig {
     return this.paletteNodes.length;
   }
 
-  calculatePalette(palette: Float32Array<ArrayBuffer>, nodeTRS: Float32Array<ArrayBuffer>) {
-    const globalTransforms = new Float32Array(Matrix.ELEMENT_COUNT * this.nodeHierarchy.length);
-    for (let i = 0; i < this.parentOrderedNodes.length; i++) {
-      const node = this.parentOrderedNodes[i]!;
-      const trsOffset = nodeTRS.byteOffset + node * TRS_BYTE_SIZE;
-      const translation = Vector.fromBuffer(nodeTRS.buffer, trsOffset);
-      const rotation = Quaternion.fromBuffer(nodeTRS.buffer, trsOffset + Vector.BYTE_SIZE);
-      const scale = Vector.fromBuffer(
-        nodeTRS.buffer,
-        trsOffset + Vector.BYTE_SIZE + Quaternion.BYTE_SIZE,
-      );
-
-      const parentIndex = this.nodeHierarchy[node]!;
-      const globalOffset = globalTransforms.byteOffset + node * Matrix.BYTE_SIZE;
-      const globalTransform = Matrix.fromBuffer(globalTransforms.buffer, globalOffset);
-      globalTransform.identity();
-
-      if (parentIndex === -1) {
-        globalTransform.translate(translation);
-        globalTransform.rotate(rotation);
-        globalTransform.scale(scale);
-      } else {
-        const local = Matrix.identity();
-        local.translate(translation);
-        local.rotate(rotation);
-        local.scale(scale);
-
-        const parentOffset = globalTransforms.byteOffset + parentIndex * Matrix.BYTE_SIZE;
-        const parent = Matrix.fromBuffer(globalTransforms.buffer, parentOffset);
-        globalTransform.multiplyInPlace(parent.multiply(local));
-      }
-    }
-
-    for (let slot = 0; slot < this.paletteSize; slot++) {
-      const offset = slot * Matrix.BYTE_SIZE;
-
-      const paletteOffset = palette.byteOffset + offset;
-      const paletteMatrix = Matrix.fromBuffer(palette.buffer, paletteOffset);
-
-      const node = this.paletteNodes[slot]!;
-      const transformOffset = globalTransforms.byteOffset + node * Matrix.BYTE_SIZE;
-      const global = Matrix.fromBuffer(globalTransforms.buffer, transformOffset);
-
-      if (slot >= this.jointCount) {
-        paletteMatrix.copy(global);
-      } else {
-        const ibmOffset = (this.inverseBindMatrices?.byteOffset ?? 0) + offset;
-        const ibm = !this.inverseBindMatrices
-          ? Matrix.identity()
-          : Matrix.fromBuffer(this.inverseBindMatrices.buffer, ibmOffset);
-        paletteMatrix.multiplyInPlace(global.multiply(ibm));
-      }
-    }
+  copyPalette(): Float32Array<ArrayBuffer> {
+    return this.restPalette.slice();
   }
 
   /**
@@ -96,7 +45,7 @@ export class Rig {
   pose(palette: Float32Array<ArrayBuffer>, animation: string, t: number = 0) {
     const anim = this.animations[animation];
     if (anim === undefined) {
-      throw new Error(`Unknown animation "${animation}".`);
+      throw new Error(`Unknown animation: "${animation}"`);
     }
 
     const poseTRS = this.nodeTRS.slice();
@@ -146,6 +95,61 @@ export class Rig {
     }
 
     this.calculatePalette(palette, poseTRS);
+  }
+
+  private calculatePalette(palette: Float32Array<ArrayBuffer>, nodeTRS: Float32Array<ArrayBuffer>) {
+    const globalTransforms = new Float32Array(Matrix.ELEMENT_COUNT * this.nodeHierarchy.length);
+    for (let i = 0; i < this.parentOrderedNodes.length; i++) {
+      const node = this.parentOrderedNodes[i]!;
+      const trsOffset = nodeTRS.byteOffset + node * TRS_BYTE_SIZE;
+      const translation = Vector.fromBuffer(nodeTRS.buffer, trsOffset);
+      const rotation = Quaternion.fromBuffer(nodeTRS.buffer, trsOffset + Vector.BYTE_SIZE);
+      const scale = Vector.fromBuffer(
+        nodeTRS.buffer,
+        trsOffset + Vector.BYTE_SIZE + Quaternion.BYTE_SIZE,
+      );
+
+      const parentIndex = this.nodeHierarchy[node]!;
+      const globalOffset = globalTransforms.byteOffset + node * Matrix.BYTE_SIZE;
+      const globalTransform = Matrix.fromBuffer(globalTransforms.buffer, globalOffset);
+      globalTransform.identity();
+
+      if (parentIndex === -1) {
+        globalTransform.translate(translation);
+        globalTransform.rotate(rotation);
+        globalTransform.scale(scale);
+      } else {
+        const local = Matrix.identity();
+        local.translate(translation);
+        local.rotate(rotation);
+        local.scale(scale);
+
+        const parentOffset = globalTransforms.byteOffset + parentIndex * Matrix.BYTE_SIZE;
+        const parent = Matrix.fromBuffer(globalTransforms.buffer, parentOffset);
+        globalTransform.multiplyInPlace(parent.multiply(local));
+      }
+    }
+
+    for (let slot = 0; slot < this.paletteSize; slot++) {
+      const offset = slot * Matrix.BYTE_SIZE;
+
+      const paletteOffset = palette.byteOffset + offset;
+      const paletteMatrix = Matrix.fromBuffer(palette.buffer, paletteOffset);
+
+      const node = this.paletteNodes[slot]!;
+      const transformOffset = globalTransforms.byteOffset + node * Matrix.BYTE_SIZE;
+      const global = Matrix.fromBuffer(globalTransforms.buffer, transformOffset);
+
+      if (slot >= this.jointCount) {
+        paletteMatrix.copy(global);
+      } else {
+        const ibmOffset = (this.inverseBindMatrices?.byteOffset ?? 0) + offset;
+        const ibm = !this.inverseBindMatrices
+          ? Matrix.identity()
+          : Matrix.fromBuffer(this.inverseBindMatrices.buffer, ibmOffset);
+        paletteMatrix.copy(global.multiply(ibm));
+      }
+    }
   }
 }
 

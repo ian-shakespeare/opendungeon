@@ -40,6 +40,14 @@ describe.concurrent("Vector", () => {
     expect(vector.z).toBeCloseTo(0.7071067691, 10);
   });
 
+  test("normalize zero", () => {
+    const vector = Vector.zero();
+    vector.normalize();
+    expect(vector.x).toBe(0);
+    expect(vector.y).toBe(0);
+    expect(vector.z).toBe(0);
+  });
+
   test("toNormalized clones original", () => {
     const vector = Vector.fromValues(0, 5, 0);
     const normalized = vector.toNormalized();

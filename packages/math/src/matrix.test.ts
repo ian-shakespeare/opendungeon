@@ -2,7 +2,6 @@ import { Matrix } from "./matrix";
 import { Quaternion } from "./quaternion";
 import { Vector } from "./vector";
 import { describe, expect, test } from "bun:test";
-import * as GLM from "gl-matrix";
 
 const THETA = 0.5 * Math.PI;
 
@@ -10,6 +9,35 @@ describe.concurrent("Matrix", () => {
   test("fromBuffer throws on invalid buffer size", () => {
     const buffer = new Uint8Array(0);
     expect(() => Matrix.fromBuffer(buffer.buffer)).toThrow(TypeError);
+  });
+
+  test("fromQuaternion identity", () => {
+    const quaternion = Quaternion.fromValues(0, 0, 0, 1);
+    const matrix = Matrix.fromQuaternion(quaternion);
+
+    // prettier-ignore
+    const expected = new Float32Array([
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ]);
+    expect(matrix.values).toEqual(expected);
+  });
+
+  test("fromQuaternion known result", () => {
+    const quaternion = Quaternion.fromValues(1, 2, 3, 4);
+    const matrix = Matrix.fromQuaternion(quaternion);
+
+    // prettier-ignore
+    const expected = new Float32Array([
+      -25, 28, -10, 0,
+      -20, -19, 20, 0,
+      22, 4, -9, 0,
+      0, 0, 0, 1,
+    ]);
+
+    expect(matrix.values).toEqual(expected);
   });
 
   test("at retrieves buffer values", () => {
@@ -501,15 +529,13 @@ describe.concurrent("Matrix", () => {
 
   test("rotate identity", () => {
     const i = Matrix.identity();
-    i.rotate(Quaternion.fromValues(1, 0, 0, THETA));
+    i.rotate(Quaternion.fromValues(0, 0, 0, 1));
 
-    const c = Math.cos(THETA);
-    const s = Math.sin(THETA);
     // prettier-ignore
     const expected = new Float32Array([
       1, 0, 0, 0,
-      0, c, s, 0,
-      0, -s, c, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
       0, 0, 0, 1,
     ]);
     expect(Array.from(i.values)).toEqual(Array.from(expected, (n) => expect.closeTo(n, 6)));
@@ -527,13 +553,13 @@ describe.concurrent("Matrix", () => {
 
     // prettier-ignore
     const expected = new Float32Array([
-      4.4416093826293945, 4.294406414031982, 4.147202968597412, 4,
-      4.495120525360107, 5.6634135246276855, 6.831707000732422, 8,
-      8.189383506774902, 9.459589004516602, 10.7297945022583, 12,
+      25, 18, 11, 4,
+      65, 46, 27, 8,
+      -39, -22, -5, 12,
       13, 14, 15, 16,
     ]);
 
-    expect(Array.from(a.values)).toEqual(Array.from(expected, (n) => expect.closeTo(n, 6)));
+    expect(a.values).toEqual(expected);
   });
 
   test("scale identity", () => {

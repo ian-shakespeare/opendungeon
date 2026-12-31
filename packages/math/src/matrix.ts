@@ -57,17 +57,6 @@ export class Matrix {
     );
   }
 
-  static fromQuaternion(quaternion: Quaternion): Matrix {
-    const { x, y, z, w } = quaternion;
-    // prettier-ignore
-    return Matrix.fromValues(
-      x, 0, 0, 0,
-      0, y, 0, 0,
-      0, 0, z, 0,
-      0, 0, 0, w,
-    );
-  }
-
   /**
    * Create a vector in the given buffer. Uses existing values, which may be undefined.
    *
@@ -116,6 +105,12 @@ export class Matrix {
     return Matrix.fromRotation(Vector.fromValues(0, 0, 1), theta);
   }
 
+  /**
+   * Create a matrix from an axis and theta rotation.
+   * Note that this formula may result in a Gimbal lock.
+   *
+   * Adapted from [LearnOpenGL.com](https://learnopengl.com/Getting-started/Transformations).
+   */
   static fromRotation(axis: Vector, theta: number): Matrix {
     const { x, y, z } = axis.toNormalized();
     const c = Math.cos(theta);
@@ -126,6 +121,28 @@ export class Matrix {
       x * y * (1 - c) - z * s, c + y * y * (1 - c), z * y * (1 - c) + x * s, 0,
       x * z * (1 - c) + y * s, y * z * (1 - c) - x * s, c + z * z * (1 - c), 0,
       0, 0, 0, 1,
+    );
+  }
+
+  /**
+   * Create a matrix from a quaternion rotation.
+   *
+   * Adapted from Wikipedia's [Quaternion and spacial rotation page](https://en.wikipedia.org/wiki/Quaternions_and_spatial_rotation). Unfortunately the section does not refer to a primary source.
+   */
+  static fromQuaternion(quaternion: Quaternion): Matrix {
+    const { x, y, z, w } = quaternion;
+    const qr = w;
+    const qi = x;
+    const qj = y;
+    const qk = z;
+    const s = 1 / (qr * qr + qi * qi + qj * qj + qk * qk);
+
+    // prettier-ignore
+    return Matrix.fromValues(
+      1 - 2 * s * (qj * qj + qk * qk), 2 * s * (qi * qj + qk * qr), 2 * s * (qi * qk - qj * qr), 0,
+      2 * s * (qi * qj - qk * qr), 1 - 2 * s * (qi * qi + qk * qk), 2 * s * (qj * qk + qi * qr), 0,
+      2 * s * (qi * qk + qj * qr), 2 * s * (qj * qk - qi * qr), 1 - 2 * s * (qi * qi + qj * qj), 0,
+      0, 0, 0, 1
     );
   }
 
@@ -190,6 +207,9 @@ export class Matrix {
     }
   }
 
+  /**
+   * Overwrite `this` with the identity matrix.
+   */
   identity() {
     // prettier-ignore
     this.nums.set([
@@ -206,7 +226,7 @@ export class Matrix {
   }
 
   rotate(rotation: Quaternion) {
-    const multiplier = Matrix.fromRotation(rotation.xyz, rotation.w);
+    const multiplier = Matrix.fromQuaternion(rotation);
     this.multiplyInPlace(multiplier);
   }
 
