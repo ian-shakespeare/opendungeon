@@ -60,46 +60,20 @@ describe.concurrent("Rig", () => {
   test("restPalette is calculated on construction", () => {
     const rig = new Rig(...simpleRigParameters);
 
-    // prettier-ignore
-    const node1 = Matrix.fromValues(
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
-    );
-    // prettier-ignore
-    const node2 = Matrix.fromValues(
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
-    );
-    // prettier-ignore
-    const node3 = Matrix.fromValues(
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
-    );
+    const identity = Matrix.identity();
     const expected = new Float32Array(Matrix.ELEMENT_COUNT * 3);
-    expected.set(node1.values);
-    expected.set(node2.values, node1.values.length);
-    expected.set(node3.values, node1.values.length + node2.values.length);
+    expected.set(identity.values);
+    expected.set(identity.values, Matrix.ELEMENT_COUNT);
+    expected.set(identity.values, 2 * Matrix.ELEMENT_COUNT);
 
-    expect(rig.restPalette).toEqual(expected);
+    expect(rig.copyPalette()).toEqual(expected);
   });
 
   test("pose animation start", () => {
     const rig = new Rig(...simpleRigParameters);
-    const palette = rig.restPalette.slice();
+    const palette = rig.copyPalette();
 
-    // prettier-ignore
-    const node1 = Matrix.fromValues(
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
-    );
+    const identity = Matrix.identity();
     // prettier-ignore
     const node2 = Matrix.fromValues(
       1, 0, 0, 0,
@@ -107,24 +81,14 @@ describe.concurrent("Rig", () => {
       0, 0, 1, 0,
       0, 0, 0, 1,
     );
-    // prettier-ignore
-    const node3 = Matrix.fromValues(
-      1, 0, 0, 0,
-      0, 1, 0, 0,
-      0, 0, 1, 0,
-      0, 0, 0, 1,
-    );
     const expected = new Float32Array(Matrix.ELEMENT_COUNT * 3);
-    expected.set(node1.values);
-    expected.set(node2.values, node1.values.length);
-    expected.set(node3.values, node1.values.length + node2.values.length);
+    expected.set(identity.values);
+    expected.set(node2.values, Matrix.ELEMENT_COUNT);
+    expected.set(identity.values, 2 * Matrix.ELEMENT_COUNT);
 
     rig.pose(palette, "animation");
     expect(palette).toEqual(expected);
   });
-
-  /*
-   */
 
   test("pose animation middle", () => {
     // these are externally calculated transforms for node2 at each `t`. node1 and node3 do not move.
@@ -148,7 +112,7 @@ describe.concurrent("Rig", () => {
 
       expect(node1.values).toEqual(identity.values);
       expect(Array.from(node2.values)).toEqual(
-        Array.from(expected.values, (n) => expect.closeTo(n, 3)),
+        Array.from(expected.values, (n) => expect.closeTo(n, 4)),
       );
       expect(node3.values).toEqual(identity.values);
     }
@@ -158,10 +122,10 @@ describe.concurrent("Rig", () => {
     // these are externally calculated transforms for node2 at each `t`. node1 and node3 do not move.
     // prettier-ignore
     const frames = [
-      [1, Matrix.fromValues(0,         1,          0, 0,  -1,         0,         0, 0,  0, 0, 1, 0,   1,          1,         0, 1)],
-      [2, Matrix.fromValues(0.8908723, 0.4542538,  0, 0,  -0.4542538, 0.8908723, 0, 0,  0, 0, 1, 0,   0.4542538,  0.1091277, 0, 1)],
-      [3, Matrix.fromValues(0.8908723,-0.4542538,  0, 0,   0.4542538, 0.8908723, 0, 0,  0, 0, 1, 0,  -0.4542538,  0.1091277, 0, 1)],
-      [4, Matrix.fromValues(0,        -1,          0, 0,   1,         0,         0, 0,  0, 0, 1, 0,  -1,          1,         0, 1)],
+      [1.1, Matrix.fromValues(0,         1,          0, 0,  -1,         0,         0, 0,  0, 0, 1, 0,   1,          1,         0, 1)],
+      [2.2, Matrix.fromValues(0.8908723, 0.4542538,  0, 0,  -0.4542538, 0.8908723, 0, 0,  0, 0, 1, 0,   0.4542538,  0.1091277, 0, 1)],
+      [3.3, Matrix.fromValues(0.8908723,-0.4542538,  0, 0,   0.4542538, 0.8908723, 0, 0,  0, 0, 1, 0,  -0.4542538,  0.1091277, 0, 1)],
+      [4.4, Matrix.fromValues(0,        -1,          0, 0,   1,         0,         0, 0,  0, 0, 1, 0,  -1,          1,         0, 1)],
     ] as const;
 
     const rig = new Rig(...simpleRigParameters);
@@ -182,7 +146,26 @@ describe.concurrent("Rig", () => {
     }
   });
 
-  test("pose animation end", () => {});
+  test("pose animation end", () => {
+    const rig = new Rig(...simpleRigParameters);
+    const palette = rig.copyPalette();
+
+    const identity = Matrix.identity();
+    // prettier-ignore
+    const node2 = Matrix.fromValues(
+      1, 0, 0, 0,
+      0, 1, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    );
+    const expected = new Float32Array(Matrix.ELEMENT_COUNT * 3);
+    expected.set(identity.values);
+    expected.set(node2.values, Matrix.ELEMENT_COUNT);
+    expected.set(identity.values, 2 * Matrix.ELEMENT_COUNT);
+
+    rig.pose(palette, "animation", 5.5);
+    expect(palette).toEqual(expected);
+  });
 
   test("pose throws on unknown animation", () => {
     const rig = new Rig(...simpleRigParameters);
@@ -192,6 +175,10 @@ describe.concurrent("Rig", () => {
   });
 
   test("pose throws on missing a and b frame", () => {
-    expect().fail("TODO");
+    const params = structuredClone(simpleRigParameters);
+    params[5]["animation"]!.channels[0]!.times.buffer = new Float32Array();
+    const rig = new Rig(...params);
+    const palette = rig.copyPalette();
+    expect(() => rig.pose(palette, "animation")).toThrow(new Error("Missing a and b frame."));
   });
 });
